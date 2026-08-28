@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>番長 漢の頂 99ver. 疑似遊技シミュレーター</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+
+    <div id="title-bar">番長 漢の頂 99ver. 疑似遊技シミュレーター</div>
+
+    <div id="header">
+
+      <!-- 行1: 回転数 -->
+      <div class="hrow hrow1">
+        <div class="spins-block">
+          <span class="spins-current" id="current-spins">0</span>
+          <span class="spins-unit">回</span>
+          <span class="spins-sep">／累計</span>
+          <span class="spins-total" id="total-spins-disp">0</span>
+          <span class="spins-unit">回</span>
+        </div>
+      </div>
+
+      <!-- 頂RUSH中のみ表示: ST残り回転数・連チャン数 -->
+      <div class="hrow rush-status" id="rush-status" style="display:none;">
+        <span class="rush-label">🔥 頂RUSH中</span>
+        <span class="rush-st">ST残り<strong id="st-remaining">144</strong>回転</span>
+        <span class="rush-renchan"><strong id="renchan-count">0</strong>連チャン</span>
+      </div>
+
+      <!-- 行2: 収支 / 1000円あたり回転数 / 大当たり総回数 -->
+      <div class="hrow hrow2">
+        <div class="money-block main">
+          <span class="money-label">収支</span>
+          <span class="money-value red" id="shuushi-value">0</span>
+          <span class="money-unit">円</span>
+        </div>
+        <div class="rate-block">
+          <span class="rate-label">1000円あたり</span>
+          <span class="rate-value">17回転</span>
+        </div>
+        <div class="total-hit-mini">
+          <span class="total-hit-mini-label">大当たり総回数</span>
+          <span class="total-hit-count" id="total-hit-count">0回</span>
+        </div>
+      </div>
+
+      <!-- 行3: 詳細（持ち球・投資・内訳） -->
+      <div class="hrow hrow3">
+        <button class="btn-sub" id="bbToggleBtn" onclick="toggleDetail()">▶ 詳細を見る</button>
+        <div class="hrow3-stats bbDetail" id="bbDetail">
+          <div class="money-block small">
+            <span class="money-label">持ち球</span>
+            <span class="money-value gold" id="mochi-dama">0</span>
+            <span class="money-unit">発</span>
+          </div>
+          <div class="money-block small">
+            <span class="money-label">投資</span>
+            <span class="money-value red" id="toushi-value">0</span>
+            <span class="money-unit">円</span>
+          </div>
+          <div class="hit-item"><span class="hit-label2">🎯 番長ボーナス合計</span><span class="hit-count" id="th-total">0回</span></div>
+          <div class="hit-item"><span class="hit-label2">├ 頂RUSH突入</span><span class="hit-count" id="th-rushin">0回</span></div>
+          <div class="hit-item"><span class="hit-label2">└ 非突入</span><span class="hit-count" id="th-rushmiss">0回</span></div>
+          <div class="hit-item"><span class="hit-label2">⚔️ 対決勝利（超番長2100）</span><span class="hit-count" id="th-battlewin">0回</span></div>
+          <div class="hit-item"><span class="hit-label2">💔 対決敗北（番長300）</span><span class="hit-count" id="th-battlelose">0回</span></div>
+          <div class="hit-item"><span class="hit-label2">🔥 頂RUSH継続</span><span class="hit-count" id="th-rushcont">0回</span></div>
+          <div class="hit-item"><span class="hit-label2">🌙 頂RUSH終了</span><span class="hit-count" id="th-rushend">0回</span></div>
+        </div>
+      </div>
+
+    </div><!-- /header -->
+
+    <!-- 操作パネル（固定表示） -->
+    <div id="ctrl" style="display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;">
+      <button class="btn-start" id="btn1" onclick="doSpin1()">START</button>
+      <div class="auto-spin-wrap">
+        <div class="auto-spin-btns">
+          <button class="btn-auto" id="btnauto" onclick="doSpinAuto()">1万円分回す</button>
+        </div>
+        <p class="spin-cost-hint" id="autoHint">約170回転分</p>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn-taiten" id="btnsettings" onclick="openSettings()">⚙ 演出設定</button>
+        <button class="btn-taiten" id="btnr" onclick="doRetire()">退店する</button>
+      </div>
+    </div>
+
+    <div id="log-area">
+      <div id="log-title">遊技履歴</div>
+      <div id="log-list"></div>
+    </div>
+
+  </div>
+
+  <!-- ===== 当たり演出モーダル ===== -->
+  <div id="ov" class="h"><div id="mb"></div></div>
+
+  <script src="calc.js"></script>
+  <script src="logic.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
