@@ -52,10 +52,40 @@ test('resolveNormalSpin: bothモードで全境界を超えたらnone', () => {
   assert.deepEqual(resolveNormalSpin(0.9999, zone), { type: 'none' });
 });
 
+test('resolveNormalSpin: bothモードで赤保留の当選シェアを超えるとaka/lose', () => {
+  const zone = getNormalZone(true, true);
+  const bT = computeMergedRange(C.P_TW, C.CONF_T);
+  const bR = computeMergedRange(C.P_RW, C.CONF_R);
+  const T3 = bT.totalBoundary + bR.winBoundary;
+  const T4 = bT.totalBoundary + bR.totalBoundary;
+  const r = (T3 + T4) / 2;
+  assert.deepEqual(resolveNormalSpin(r, zone), { type: 'aka', win: false });
+});
+
 test('resolveNormalSpin: yomiモードは1/99.9の範囲内でwin、それ以外はnone', () => {
   const zone = getNormalZone(false, false);
   assert.deepEqual(resolveNormalSpin(C.P_TOTAL / 2, zone), { type: 'yomi', win: true });
   assert.deepEqual(resolveNormalSpin(0.5, zone), { type: 'none' });
+});
+
+test('resolveNormalSpin: toriOnlyモードでwin/lose/noneを判定する', () => {
+  const zone = getNormalZone(true, false);
+  assert.deepEqual(resolveNormalSpin(zone.winBoundary / 2, zone), { type: 'tori', win: true });
+  assert.deepEqual(
+    resolveNormalSpin((zone.winBoundary + zone.totalBoundary) / 2, zone),
+    { type: 'tori', win: false }
+  );
+  assert.deepEqual(resolveNormalSpin(0.9999, zone), { type: 'none' });
+});
+
+test('resolveNormalSpin: akaOnlyモードでwin/lose/noneを判定する', () => {
+  const zone = getNormalZone(false, true);
+  assert.deepEqual(resolveNormalSpin(zone.winBoundary / 2, zone), { type: 'aka', win: true });
+  assert.deepEqual(
+    resolveNormalSpin((zone.winBoundary + zone.totalBoundary) / 2, zone),
+    { type: 'aka', win: false }
+  );
+  assert.deepEqual(resolveNormalSpin(0.9999, zone), { type: 'none' });
 });
 
 test('didEnterRush: 33%境界の内外を判定する', () => {
@@ -76,4 +106,8 @@ test('resolveBattle: 50%境界で勝敗を判定する', () => {
 test('payoutFor: superは14R・表示2100・実質1960、banchoは2R・表示300・実質280', () => {
   assert.deepEqual(payoutFor('super'), { rounds: 14, disp: 2100, actual: 1960 });
   assert.deepEqual(payoutFor('bancho'), { rounds: 2, disp: 300, actual: 280 });
+});
+
+test('payoutFor: 未知のkindを渡すと例外を投げる', () => {
+  assert.throws(() => payoutFor('invalid'));
 });

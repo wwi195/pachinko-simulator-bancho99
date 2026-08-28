@@ -85,7 +85,8 @@ function resolveBattle(r){ return r < C.P_BATTLE_WIN; }
 ============================================================ */
 function payoutFor(kind){
   if(kind==='super') return {rounds:C.SUPER_ROUNDS, disp:C.SUPER_DISP, actual:C.SUPER_ACTUAL};
-  return {rounds:C.BANCHO_ROUNDS, disp:C.BANCHO_DISP, actual:C.BANCHO_ACTUAL};
+  if(kind==='bancho') return {rounds:C.BANCHO_ROUNDS, disp:C.BANCHO_DISP, actual:C.BANCHO_ACTUAL};
+  throw new Error(`payoutFor: unknown kind "${kind}"`);
 }
 
 if (typeof module !== 'undefined' && module.exports) {
