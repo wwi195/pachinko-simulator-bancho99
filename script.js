@@ -180,7 +180,7 @@ function tmBanchoRoll(disp){return `
 
 function tmRushIn(){return `
   <div class="mt" style="color:#ffd700">🌟 頂RUSH突入！！</div>
-  <div style="font-size:13px;color:#aaa;margin-bottom:14px;">電サポ144回転！STARTボタンでST消化を開始</div>
+  <div style="font-size:13px;color:#aaa;margin-bottom:14px;">電サポ144回転スタート（自動消化）</div>
   <button class="bok" onclick="closeM()">続ける →</button>`;}
 
 function tmRushMiss(){return `
@@ -314,12 +314,13 @@ async function doNormalHit(kind){
     S.renchan=0;
     S.rushGain=0;
     S.rushSuperCount=0;
-    _rushPaused=true; // STARTボタンを押すまでST消化は始めない
+    _rushPaused=false; // デフォルトで自動ST消化を開始する
     updS();
     await showM(tmRushIn(),'mn');
     addH(`${spin0}回転目：${kindLabel(kind)}→番長ボーナス→頂RUSH突入！`,'rush');
     document.getElementById('btn1').disabled=false; // 頂RUSH中はSTART/STOPボタンとして操作可能にする
     updS();
+    scheduleRushTick();
   } else {
     S.hits.rushMiss++;
     updS();

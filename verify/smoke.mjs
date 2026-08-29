@@ -50,12 +50,12 @@ await page.waitForTimeout(50);
 check(!(await page.isVisible('#ov:not(.h)')), '通常時サイレントミスではモーダルが出ない');
 check((await textOf(page, '#current-spins')) === '1', 'サイレントミス後も回転数は加算される');
 
-// --- 2〜5. 先バレ当選 → 頂RUSH突入(自動停止状態) → STARTで開始 → 対決勝利 → 対決敗北 → ST消化で自動終了 ---
-// 消費順: [0]予告判定(先バレ当選) [1]頂RUSH突入抽選(<0.33) [2]1回目ティック(命中) [3]対決勝利(<0.5)
-// [4]2回目ティック(命中) [5]対決敗北(>=0.5)。頂RUSH突入直後はST消化が自動開始しない仕様のため、
-// STARTボタンを押すまでは[2]以降が一切消費されない＝発火タイミングとの競合が原理的に起きない。
-// 以降未指定分はフォールバック値0.999999(ハズレ)になり、ST144回を自動消化して頂RUSH終了に至る。
-await mockRandom(page, [0.001, 0.1, 0.001, 0.4, 0.001, 0.9]);
+// --- 2〜5. 先バレ当選 → 頂RUSH突入(自動でST消化開始) → 一時停止/再開 → 対決勝利 → 対決敗北 → ST消化で自動終了 ---
+// 頂RUSH突入直後はデフォルトで自動ST消化が始まる仕様。キューは突入までの2値だけ与え、
+// 突入確認モーダルを閉じた直後に間を置かず一時停止することで、以降に積み直す本番用の乱数
+// ([0]1回目ティック命中 [1]対決勝利 [2]2回目ティック命中 [3]対決敗北)が発火タイミングと
+// 競合しない（一時停止中は自動ティックが一切走らないため）。
+await mockRandom(page, [0.001, 0.1]); // [0]予告判定(先バレ当選) [1]頂RUSH突入抽選(<0.33)
 
 await page.click('#btn1');
 await page.waitForTimeout(50);
@@ -66,6 +66,9 @@ check(/番長ボーナス成立/.test(banchoScreen) && /頂RUSH突入抽選/.tes
 await clickOk(page);
 check(/頂RUSH突入！！/.test(await textOf(page, '#mb')), '頂RUSH突入成功モーダル');
 await clickOk(page);
+// キューは既に空(フォールバック=ハズレ)なので、この直後に自動ティックが何回か走っても
+// モーダルは出ず安全。それでもタイミング競合を避けるため、他の確認より先に一時停止する。
+await page.click('#btn1'); // 一時停止
 
 check(await page.isVisible('#rush-status'), 'ヘッダーに頂RUSH中ステータスが表示される');
 check(await page.isVisible('#rush-big-stats'), '連チャン・獲得出玉・超番長ボーナス回数の大表示が出る');
@@ -74,27 +77,34 @@ check(await page.isVisible('#st-remaining-big'), 'STARTボタン上にST残り�
 check(await page.isVisible('#st-cont-rate'), 'ST継続率の表示が出る');
 check(!(await page.isDisabled('#btn1')), '頂RUSH中もSTARTボタンは無効化されない（START/STOPボタンとして機能する）');
 check(await page.isDisabled('#btnauto'), '頂RUSH中は「1万円分回す」ボタンが無効化される');
-check((await textOf(page, '#btn1')) === 'START', '頂RUSH突入直後はST消化が自動開始せず、STARTボタンが必要');
-check((await textOf(page, '#st-remaining')) === '144', 'ST残りが144にリセットされている');
-check((await textOf(page, '#st-remaining-big-value')) === '144', 'ST残り大表示も144を示す');
+check((await textOf(page, '#btn1')) === 'START', '一時停止するとボタンがSTART表示になる');
+check(await page.isVisible('#btnskip'), '一時停止中はスキップボタンが表示される');
 check((await textOf(page, '#rush-gain-value')) === '0', '突入直後は獲得出玉が0発');
 check((await textOf(page, '#rush-super-count')) === '0', '突入直後は超番長ボーナス回数が0回');
 check((await textOf(page, '#rush-in-rate')) === '1/1', '頂RUSH突入表示が1/1になる（1回のボーナス成立中1回突入）');
 
-// STARTを押すまでは何もしなくてもST残りが進まないことを確認
-await page.waitForTimeout(300);
-check((await textOf(page, '#st-remaining')) === '144', 'STARTを押すまではST残りが進行しない');
-check(!(await page.isVisible('#ov:not(.h)')), 'STARTを押すまでは対決モーダルも発生しない');
+const stWhilePaused = Number(await textOf(page, '#st-remaining'));
+check(stWhilePaused >= 140 && stWhilePaused <= 144, `ST残りが144付近にリセットされている（実際: ${stWhilePaused}）`);
+check((await textOf(page, '#st-remaining-big-value')) === String(stWhilePaused), 'ST残り大表示もヘッダーと同じ値を示す');
+await page.waitForTimeout(500);
+check(Number(await textOf(page, '#st-remaining')) === stWhilePaused, '一時停止中はST残りが進行しない');
+check(!(await page.isVisible('#ov:not(.h)')), '一時停止中は対決モーダルも発生しない');
 
-await page.click('#btn1'); // ST消化を開始
+// 一時停止中（自動ティックが止まっている間）に次のシナリオ用の乱数を安全に積み直す
+await mockRandom(page, [0.001, 0.4, 0.001, 0.9]); // [0]1回目ティック命中 [1]対決勝利 [2]2回目ティック命中 [3]対決敗北
+
+await page.click('#btn1'); // 再開
 await page.waitForTimeout(30);
-check((await textOf(page, '#btn1')) === 'STOP', 'STARTを押すとボタンがSTOP表示になる');
+check((await textOf(page, '#btn1')) === 'STOP', '再開するとボタンがSTOP表示に戻る');
+check(!(await page.isVisible('#btnskip')), '再開するとスキップボタンは非表示になる');
 
 const toushiDuringRush = await textOf(page, '#toushi-value');
 
 check(await waitForModal(page, 3000), '自動進行で1回目の対決モーダルが自然に表示される（玉を使わず経過する）');
 check(/対決/.test(await textOf(page, '#mb .mt')), '対決モーダル表示');
-check(/ST1回転目で発生/.test(await textOf(page, '#mb')), '対決モーダルに発生回転数(ST1回転目)が表示される');
+// 再開直後の最初のティックで命中する想定なので、発生回転数は「一時停止時点のST残り」から計算できる
+const expectedStSpin = 144 - stWhilePaused + 1;
+check((await textOf(page, '#mb')).includes(`ST${expectedStSpin}回転目で発生`), `対決モーダルに発生回転数(ST${expectedStSpin}回転目)が表示される`);
 await clickOk(page);
 check(/超番長2100ボーナス/.test(await textOf(page, '#mb')), '対決勝利で超番長2100ボーナス');
 await clickOk(page);
@@ -132,8 +142,9 @@ await page.click('#btn1');
 await page.waitForTimeout(50);
 await clickOk(page); // 先バレ pre → 番長ボーナス+RUSH抽選
 await clickOk(page); // → 頂RUSH突入成功モーダル
-await clickOk(page); // 閉じて一時停止状態の頂RUSHへ
-check(await page.isVisible('#btnskip'), '頂RUSH突入直後(一時停止中)はスキップボタンが表示される');
+await clickOk(page); // 閉じると自動でST消化が始まる
+await page.click('#btn1'); // すぐ一時停止（キューは空なのでこの間に走るティックはハズレのみで安全）
+check(await page.isVisible('#btnskip'), '一時停止中はスキップボタンが表示される');
 
 await page.click('#btnskip');
 await page.waitForTimeout(50);
