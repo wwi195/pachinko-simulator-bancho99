@@ -126,6 +126,8 @@ function updS(){
   const btn1El=document.getElementById('btn1');
   btn1El.classList.toggle('rush-btn', S.inRush);
   btn1El.textContent = S.inRush ? (_rushPaused ? 'START' : 'STOP') : 'START';
+
+  document.getElementById('btnskip').style.display = (S.inRush && _rushPaused) ? 'block' : 'none';
 }
 
 function toggleDetail(){
@@ -269,6 +271,23 @@ async function runRushTick(){
     return;
   }
   scheduleRushTick();
+}
+
+// 一時停止中に出現する「スキップ」ボタンから呼ばれる。
+// ハズレ分を一気に消化し、対決発生またはST消化（頂RUSH終了）のどちらか早い方まで進める。
+async function doRushSkip(){
+  if(!S.inRush || !_rushPaused) return;
+  while(S.stRemaining>0){
+    if(resolveRushSpin(Math.random()).hit){
+      const stSpin=C.ST_INIT-S.stRemaining+1;
+      document.getElementById('btnskip').style.display='none';
+      await doRushHit(stSpin);
+      return;
+    }
+    S.stRemaining--;
+  }
+  updS();
+  await endRush();
 }
 
 /* ============================================================

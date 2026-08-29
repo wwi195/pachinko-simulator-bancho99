@@ -121,8 +121,28 @@ check(!(await page.isVisible('#st-remaining-big')), 'RUSH終了後はST残り大
 check(!(await page.isVisible('#st-cont-rate')), 'RUSH終了後はST継続率の表示も非表示になる');
 check(!(await page.isDisabled('#btn1')), 'RUSH終了後もSTARTボタンは有効なまま');
 check((await textOf(page, '#btn1')) === 'START', 'RUSH終了後はボタン表示がSTARTに戻る');
+check(!(await page.isVisible('#btnskip')), 'RUSH終了直後はスキップボタンも非表示のまま');
 
-// --- 6. 演出設定：先バレ超激熱に切り替えられる ---
+// --- 6. 頂RUSH中のスキップ機能：一時停止中に出現するスキップボタンでST消化まで一気に進む ---
+// 対決に当たった場合の処理(doRushHit)は上ですでに検証済みのため、ここではより特徴的な
+// 「ハズレを一気に消化してRUSH終了まで到達する」経路を確認する。以降すべてフォールバック値
+// (ハズレ)のみを使うため、乱数は突入までの2つだけ与えればよい。
+await mockRandom(page, [0.001, 0.1]); // [0]予告判定(先バレ当選) [1]頂RUSH突入抽選(<0.33)
+await page.click('#btn1');
+await page.waitForTimeout(50);
+await clickOk(page); // 先バレ pre → 番長ボーナス+RUSH抽選
+await clickOk(page); // → 頂RUSH突入成功モーダル
+await clickOk(page); // 閉じて一時停止状態の頂RUSHへ
+check(await page.isVisible('#btnskip'), '頂RUSH突入直後(一時停止中)はスキップボタンが表示される');
+
+await page.click('#btnskip');
+await page.waitForTimeout(50);
+check(/頂RUSH終了/.test(await textOf(page, '#mb')), 'スキップでST144回を一気に消化し頂RUSH終了に到達する');
+await clickOk(page);
+check(!(await page.isVisible('#btnskip')), 'スキップ後の頂RUSH終了後はスキップボタンも非表示になる');
+check(!(await page.isDisabled('#btn1')), 'スキップ後の頂RUSH終了後もSTARTボタンは有効なまま');
+
+// --- 7. 演出設定：先バレ超激熱に切り替えられる ---
 await page.click('#btnsettings');
 await page.waitForTimeout(30);
 await page.click('#mb button:has-text("先バレ超激熱")');
@@ -130,7 +150,7 @@ const settingsAfter = await textOf(page, '#mb');
 check(settingsAfter.includes('先バレ超激熱') && settingsAfter.includes('✓'), '先バレ超激熱に切り替えられる');
 await page.click('#mb button:has-text("閉じる")');
 
-// --- 7. 精算画面 ---
+// --- 8. 精算画面 ---
 await page.click('#btnr');
 await page.waitForTimeout(50);
 check(/精算/.test(await textOf(page, '#mb')), '精算画面が表示される');
