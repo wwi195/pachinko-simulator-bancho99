@@ -4,7 +4,7 @@
 
 **Goal:** `pachinko-simulator-garo`のUIシェルを流用し、「Pぱちんこ押忍！番長 漢の頂 99ver.」（①ST型／ghoul型RUSH構造）の疑似遊技シミュレーターを画像なしで実装する。
 
-**Architecture:** `index.html`/`style.css`/`calc.js`はgaroからほぼそのまま流用（`calc.js`は無変更）。新規`logic.js`に大当り確率・頂RUSH突入・対決・払い出しの純粋関数を実装しnode:testでTDD。`script.js`はgaroの状態管理・モーダルシステム・操作パネルの仕組みを踏襲しつつ、番長99独自の通常時2チャンネル予告とST型RUSHループに書き換える。最後にPlaywrightでブラウザ上の主要分岐を検証する。
+**Architecture:** `index.html`/`style.css`/`calc.js`はgaroからほぼそのまま流用（`calc.js`は無変更）。新規`logic.js`に大当り確率・頂RUSH突入・対決・払い出しの純粋関数を実装しnode:testでTDD。`script.js`はgaroの状態管理・モーダルシステム・操作パネルの仕組みを踏襲しつつ、番長99独自の通常時予告（先バレ／先バレ超激熱の排他選択）とST型RUSHに書き換える。頂RUSH中(ST144)は玉を消費せず、`pachinko-simulator-ghoul-idle`の再帰的setTimeoutループを参考に自動進行させる。最後にPlaywrightでブラウザ上の主要分岐を検証する。
 
 **Tech Stack:** Vanilla JS（ビルド不要）、node:test、Playwright（`verify/`配下、devのみ）
 
@@ -192,6 +192,8 @@ git commit -m "土台となるindex.html/style.cssを追加（garoベース、�
 - Create: `C:\Users\ab_99\pachinko-simulator-bancho99\logic.js`
 - Create: `C:\Users\ab_99\pachinko-simulator-bancho99\test\logic.test.js`
 
+> **2026-08-29 改訂:** 通常時の予告は「先バレ／先バレ超激熱」の排他選択（常にどちらか一方のみ有効）に変更された。以下のコードは改訂後の内容。改訂前は轟インパクト/赤保留の2チャンネル同時ON方式だったが、ユーザー指定の実測値（先バレ1/73・66%、先バレ超激熱≈1/99.9・99.9%）だと両方同時ONの場合に合計大当り確率が1/99.9から乖離するため、排他選択に変更した。詳細は設計書の2026-08-29追記を参照。
+
 - [ ] **Step 1: 失敗するテストを書く**
 
 `test/logic.test.js`:
@@ -200,61 +202,46 @@ git commit -m "土台となるindex.html/style.cssを追加（garoベース、�
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { computeMergedRange } = require('../calc.js');
 const { C, getNormalZone, resolveNormalSpin, didEnterRush, resolveRushSpin, resolveBattle, payoutFor } = require('../logic.js');
 
-test('getNormalZone: 両方ONならbothモード', () => {
-  assert.deepEqual(getNormalZone(true, true), { mode: 'both' });
-});
-
-test('getNormalZone: 轟インパクトのみONなら信頼度98.5%を保ったまま合算する', () => {
-  const zone = getNormalZone(true, false);
-  assert.equal(zone.mode, 'toriOnly');
+test('getNormalZone: senモードは信頼度66%を保ったまま大当り確率1/99.9を合算する', () => {
+  const zone = getNormalZone('sen');
+  assert.equal(zone.mode, 'sen');
   assert.equal(zone.winBoundary, C.P_TOTAL);
   const confidence = zone.winBoundary / zone.totalBoundary;
-  assert.equal(Math.abs(confidence - C.CONF_T) < 1e-9, true);
+  assert.equal(Math.abs(confidence - C.CONF_SEN) < 1e-9, true);
 });
 
-test('getNormalZone: 赤保留のみONなら信頼度64.7%を保ったまま合算する', () => {
-  const zone = getNormalZone(false, true);
-  assert.equal(zone.mode, 'akaOnly');
+test('getNormalZone: chouモードは信頼度99.9%を保ったまま大当り確率1/99.9を合算する', () => {
+  const zone = getNormalZone('chou');
+  assert.equal(zone.mode, 'chou');
+  assert.equal(zone.winBoundary, C.P_TOTAL);
   const confidence = zone.winBoundary / zone.totalBoundary;
-  assert.equal(Math.abs(confidence - C.CONF_R) < 1e-9, true);
+  assert.equal(Math.abs(confidence - C.CONF_CHOU) < 1e-9, true);
 });
 
-test('getNormalZone: 両方OFFならyomiモード', () => {
-  assert.deepEqual(getNormalZone(false, false), { mode: 'yomi' });
+test('resolveNormalSpin: 当選境界内はwin:trueでmodeがtypeに反映される', () => {
+  const zone = getNormalZone('sen');
+  assert.deepEqual(resolveNormalSpin(zone.winBoundary / 2, zone), { type: 'sen', win: true });
 });
 
-test('resolveNormalSpin: bothモードで轟インパクトの当選シェア内はtori/win', () => {
-  const zone = getNormalZone(true, true);
-  const r = C.P_TW / 2;
-  assert.deepEqual(resolveNormalSpin(r, zone), { type: 'tori', win: true });
+test('resolveNormalSpin: 当選境界〜全体境界の間はwin:false', () => {
+  const zone = getNormalZone('sen');
+  const r = (zone.winBoundary + zone.totalBoundary) / 2;
+  assert.deepEqual(resolveNormalSpin(r, zone), { type: 'sen', win: false });
 });
 
-test('resolveNormalSpin: bothモードで轟インパクトの当選シェアを超えるとtori/lose', () => {
-  const zone = getNormalZone(true, true);
-  const bT = computeMergedRange(C.P_TW, C.CONF_T);
-  const r = (bT.winBoundary + bT.totalBoundary) / 2;
-  assert.deepEqual(resolveNormalSpin(r, zone), { type: 'tori', win: false });
-});
-
-test('resolveNormalSpin: bothモードで赤保留の当選シェア内はaka/win', () => {
-  const zone = getNormalZone(true, true);
-  const bT = computeMergedRange(C.P_TW, C.CONF_T);
-  const r = bT.totalBoundary + C.P_RW / 2;
-  assert.deepEqual(resolveNormalSpin(r, zone), { type: 'aka', win: true });
-});
-
-test('resolveNormalSpin: bothモードで全境界を超えたらnone', () => {
-  const zone = getNormalZone(true, true);
+test('resolveNormalSpin: 全体境界を超えたらnone', () => {
+  const zone = getNormalZone('sen');
   assert.deepEqual(resolveNormalSpin(0.9999, zone), { type: 'none' });
 });
 
-test('resolveNormalSpin: yomiモードは1/99.9の範囲内でwin、それ以外はnone', () => {
-  const zone = getNormalZone(false, false);
-  assert.deepEqual(resolveNormalSpin(C.P_TOTAL / 2, zone), { type: 'yomi', win: true });
-  assert.deepEqual(resolveNormalSpin(0.5, zone), { type: 'none' });
+test('resolveNormalSpin: chouモードでも同様に境界判定する', () => {
+  const zone = getNormalZone('chou');
+  assert.deepEqual(resolveNormalSpin(zone.winBoundary / 2, zone), { type: 'chou', win: true });
+  const rLose = (zone.winBoundary + zone.totalBoundary) / 2;
+  assert.deepEqual(resolveNormalSpin(rLose, zone), { type: 'chou', win: false });
+  assert.deepEqual(resolveNormalSpin(0.9999, zone), { type: 'none' });
 });
 
 test('didEnterRush: 33%境界の内外を判定する', () => {
@@ -275,6 +262,10 @@ test('resolveBattle: 50%境界で勝敗を判定する', () => {
 test('payoutFor: superは14R・表示2100・実質1960、banchoは2R・表示300・実質280', () => {
   assert.deepEqual(payoutFor('super'), { rounds: 14, disp: 2100, actual: 1960 });
   assert.deepEqual(payoutFor('bancho'), { rounds: 2, disp: 300, actual: 280 });
+});
+
+test('payoutFor: 未知のkindを渡すと例外を投げる', () => {
+  assert.throws(() => payoutFor('invalid'));
 });
 ```
 
@@ -397,6 +388,8 @@ git commit -m "logic.jsに大当り確率・頂RUSH突入・対決・払い出�
 
 ### Task 3: `script.js` — 状態管理・モーダル・スピンフロー
 
+> **2026-08-29 改訂:** 以下の3点を反映した最終版。(1) 通常時予告は先バレ／先バレ超激熱の排他選択（Task 2改訂に合わせて`getNormalZone(_promoMode)`呼び出しに変更）。(2) 通常時演出モーダルを「演出発生→番長ボーナス+RUSH抽選→突入/はずれ」の3画面2クリックに簡略化。(3) 頂RUSH中(ST144)は玉を消費せず、`pachinko-simulator-ghoul-idle`の再帰的setTimeoutループを参考にした自動進行に変更（`oneSpin()`は通常時専用になり、頂RUSH中は`scheduleRushTick`/`runRushTick`が進行を担う）。詳細は設計書の2026-08-29追記を参照。
+
 **Files:**
 - Create: `C:\Users\ab_99\pachinko-simulator-bancho99\script.js`
 
@@ -412,9 +405,10 @@ git commit -m "logic.jsに大当り確率・頂RUSH突入・対決・払い出�
 ============================================================ */
 let S={};
 let _busy=false, _detailOpen=false;
-let _toriOn=true, _akaOn=true; // 演出ON/OFF設定（ページ再読み込みでリセット、永続化しない）
+let _promoMode='sen'; // 演出設定：'sen'(先バレ) or 'chou'(先バレ超激熱)。常にどちらか一方（ページ再読み込みでリセット、永続化しない）
 
 const AUTO_SPIN_COUNT = C.SPK*10; // 「1万円分回す」＝170回転
+const RUSH_TICK_MS = 100; // 頂RUSH中(ST消化)の自動進行間隔
 
 function newState(){
   S={
@@ -443,7 +437,8 @@ function newState(){
 
 /* ============================================================
    BALL / CASH
-   所持金上限なし
+   所持金上限なし。頂RUSH中(ST消化)は玉を消費しないため、
+   ensureBalls/consumeは通常時スピン(oneSpin)からのみ呼ばれる。
 ============================================================ */
 function ensureBalls(){
   while(S.balls<S.bps){
@@ -536,46 +531,32 @@ function closeM(){
 /* ============================================================
    MODAL TEMPLATES（画像は使用しない）
 ============================================================ */
-function tmToriPre(spin){return `
-  <div class="mt" style="color:#818cf8">📢 轟インパクト 出現！</div>
-  <div class="ms2">信頼度 <strong style="color:#ffd700;font-size:17px">98.5%</strong></div>
+function tmSenPre(spin){return `
+  <div class="mt" style="color:#818cf8">📢 先バレ 出現！</div>
+  <div class="ms2">信頼度 <strong style="color:#ffd700;font-size:17px">66%</strong></div>
   <div style="font-size:11px;color:#555;margin-bottom:18px">${spin}回転目</div>
-  <button class="bok" onclick="closeM()">大当たり判定へ →</button>`;}
+  <button class="bok" onclick="closeM()">次へ →</button>`;}
 
-function tmToriResult(win){return `
-  <div class="mt" style="color:#818cf8">📢 轟インパクト</div>
-  <div class="mr ${win?'rw':'rl'}">${win?'✨ 番長ボーナス成立！！':'💔 ハズレ…'}</div>
-  <button class="bok" onclick="closeM()">確認</button>`;}
-
-function tmAkaPre(spin){return `
-  <div class="mt" style="color:#ef4444">🔴 赤保留 出現！</div>
-  <div class="ms2">信頼度 <strong style="color:#ffd700;font-size:17px">64.7%</strong></div>
+function tmChouPre(spin){return `
+  <div class="mt" style="color:#ff3333">🔥 先バレ超激熱 出現！！</div>
+  <div class="ms2">信頼度 <strong style="color:#ffd700;font-size:17px">99.9%</strong></div>
   <div style="font-size:11px;color:#555;margin-bottom:18px">${spin}回転目</div>
-  <button class="bok" onclick="closeM()">大当たり判定へ →</button>`;}
+  <button class="bok" onclick="closeM()">次へ →</button>`;}
 
-function tmAkaResult(win){return `
-  <div class="mt" style="color:#ef4444">🔴 赤保留</div>
-  <div class="mr ${win?'rw':'rl'}">${win?'✨ 番長ボーナス成立！！':'💔 ハズレ…'}</div>
+function tmPromoMiss(){return `
+  <div class="mt" style="color:#aaa">💔 ハズレ…</div>
   <button class="bok" onclick="closeM()">確認</button>`;}
 
-function tmYomiAnnounce(){return `
-  <div class="mt" style="color:#ffd700">🎉 先祝い！漢気告知発生！</div>
-  <div style="font-size:13px;color:#aaa;margin:12px 0 18px;">番長ボーナスのチャンス...！</div>
-  <button class="bok" onclick="closeM()">確認</button>`;}
-
-function tmBancho(disp){return `
+function tmBanchoRoll(disp){return `
   <div class="mt" style="color:#f0c040">番長ボーナス成立！</div>
   <div class="bm">番長ボーナス</div>
   <div class="bs">（獲得 ${disp}発）</div>
+  <div style="color:#ff5555;font-size:13px;font-weight:bold;margin:10px 0;">🔥 頂RUSH突入抽選中...</div>
   <button class="bok" onclick="closeM()">次へ →</button>`;}
-
-function tmRushRoll(){return `
-  <div class="mt" style="color:#ff5555">🔥 頂RUSH突入抽選...</div>
-  <button class="bok" onclick="closeM()">結果を見る →</button>`;}
 
 function tmRushIn(){return `
   <div class="mt" style="color:#ffd700">🌟 頂RUSH突入！！</div>
-  <div style="font-size:13px;color:#aaa;margin-bottom:14px;">電サポ144回転スタート</div>
+  <div style="font-size:13px;color:#aaa;margin-bottom:14px;">電サポ144回転スタート（自動消化）</div>
   <button class="bok" onclick="closeM()">続ける →</button>`;}
 
 function tmRushMiss(){return `
@@ -613,22 +594,55 @@ function tmRushEnd(renchan,totalGain){return `
 function tmSettings(){return `
   <div class="mt" style="color:#ffd700">演出設定</div>
   <div style="font-size:12px;color:#888;margin:10px 0 18px;line-height:1.6;">
-    轟インパクト・赤保留のON/OFFを切り替えられます。<br>
-    両方OFFにすると、当たりの時だけ告知が出る「先祝いモード」になります。
+    先バレ・先バレ超激熱のどちらを表示するか選べます（常にどちらか一方が有効）。
   </div>
-  <button class="bok" style="display:block;width:100%;margin-bottom:10px;" onclick="toggleTori()">轟インパクト演出：${_toriOn?'ON':'OFF'}</button>
-  <button class="bok" style="display:block;width:100%;margin-bottom:18px;" onclick="toggleAka()">赤保留演出：${_akaOn?'ON':'OFF'}</button>
+  <button class="bok" style="display:block;width:100%;margin-bottom:10px;${_promoMode==='sen'?'':'background:#2a2a2a;color:#ccc;'}" onclick="selectPromoMode('sen')">先バレ（信頼度66%）${_promoMode==='sen'?' ✓':''}</button>
+  <button class="bok" style="display:block;width:100%;margin-bottom:18px;${_promoMode==='chou'?'':'background:#2a2a2a;color:#ccc;'}" onclick="selectPromoMode('chou')">先バレ超激熱（信頼度99.9%）${_promoMode==='chou'?' ✓':''}</button>
   <button class="bok" style="background:#2a2a2a;color:#ccc;" onclick="closeM()">閉じる</button>`;}
 
-function toggleTori(){ _toriOn=!_toriOn; showM(tmSettings(),'mn'); }
-function toggleAka(){ _akaOn=!_akaOn; showM(tmSettings(),'mn'); }
+function selectPromoMode(mode){ _promoMode=mode; showM(tmSettings(),'mn'); }
 function openSettings(){ if(_busy) return; showM(tmSettings(),'mn'); }
+
+/* ============================================================
+   RUSH AUTO-ADVANCE
+   頂RUSH中(ST消化中)は玉を消費せず、自動で回転を消化していく。
+   参照実装: pachinko-simulator-ghoul-idle の再帰的setTimeoutループ
+   （scheduleNextSpin/runSpin）を、本プロジェクト専用に軽量化したもの。
+============================================================ */
+let _rushTimer=null;
+
+function stopRushAuto(){
+  if(_rushTimer){ clearTimeout(_rushTimer); _rushTimer=null; }
+}
+
+function scheduleRushTick(){
+  stopRushAuto();
+  _rushTimer=setTimeout(runRushTick, RUSH_TICK_MS);
+}
+
+async function runRushTick(){
+  if(!S.inRush) return;
+
+  if(resolveRushSpin(Math.random()).hit){
+    await doRushHit();
+    if(S.inRush) scheduleRushTick();
+    return;
+  }
+
+  S.stRemaining--;
+  updS();
+  if(S.stRemaining<=0){
+    await endRush();
+    return;
+  }
+  scheduleRushTick();
+}
 
 /* ============================================================
    NORMAL HIT SEQUENCE
 ============================================================ */
 function kindLabel(kind){
-  return {tori:'轟インパクト', aka:'赤保留', yomi:'先祝い'}[kind];
+  return {sen:'先バレ', chou:'先バレ超激熱'}[kind];
 }
 
 async function doNormalHit(kind){
@@ -637,10 +651,10 @@ async function doNormalHit(kind){
   const p=payoutFor('bancho');
   award(p.actual);
   updS();
-  await showM(tmBancho(p.disp),'mn');
+  await showM(tmBanchoRoll(p.disp),'mn');
 
-  await showM(tmRushRoll(),'mn');
   const entered = didEnterRush(Math.random());
+  S.cur=0;
   if(entered){
     S.hits.rushIn++;
     S.inRush=true;
@@ -650,34 +664,34 @@ async function doNormalHit(kind){
     updS();
     await showM(tmRushIn(),'mn');
     addH(`${spin0}回転目：${kindLabel(kind)}→番長ボーナス→頂RUSH突入！`,'rush');
+    updS();
+    scheduleRushTick();
   } else {
     S.hits.rushMiss++;
     updS();
     await showM(tmRushMiss(),'me');
     addH(`${spin0}回転目：${kindLabel(kind)}→番長ボーナス→頂RUSH突入ならず`,'hit');
+    updS();
   }
-
-  S.cur=0;
-  updS();
 }
 
 async function doPromoEvent(kind, win){
   flushInvest();
-  if(kind==='tori'){
-    await showM(tmToriPre(S.cur),'mh');
-    await showM(tmToriResult(win),'mh');
-    if(!win){ addH(`${S.cur}回転目：轟インパクト出現（ハズレ）`); return; }
-    await doNormalHit('tori');
+  if(kind==='sen'){
+    await showM(tmSenPre(S.cur),'mh');
   } else {
-    await showM(tmAkaPre(S.cur),'mba');
-    await showM(tmAkaResult(win),'mba');
-    if(!win){ addH(`${S.cur}回転目：赤保留出現（ハズレ）`); return; }
-    await doNormalHit('aka');
+    await showM(tmChouPre(S.cur),'mba');
   }
+  if(!win){
+    await showM(tmPromoMiss(),'me');
+    addH(`${S.cur}回転目：${kindLabel(kind)}出現（ハズレ）`);
+    return;
+  }
+  await doNormalHit(kind);
 }
 
 /* ============================================================
-   RUSH HIT SEQUENCE
+   RUSH HIT SEQUENCE（対決）
 ============================================================ */
 async function doRushHit(){
   flushInvest();
@@ -701,7 +715,6 @@ async function doRushHit(){
     await showM(tmBattleLose(S.renchan, p.disp),'mvi');
     addH(`頂RUSH ${S.renchan}連目：対決敗北→番長ボーナス（+${p.disp}発）`,'hit');
   }
-  S.cur=0;
   updS();
 }
 
@@ -709,47 +722,28 @@ async function endRush(){
   flushInvest();
   S.hits.rushEnd++;
   S.inRush=false;
+  stopRushAuto();
   updS();
   await showM(tmRushEnd(S.renchan,S.rushGain),'me');
   addH(`頂RUSH終了（${S.renchan}連チャン、計${S.rushGain.toLocaleString()}発）`,'hit');
   S.cur=0; S.renchan=0; S.rushGain=0;
   updS();
+  lockAll(false);
 }
 
 /* ============================================================
-   ONE SPIN
+   ONE SPIN（通常時のみ。頂RUSH中はRUSH AUTO-ADVANCEが進行を担う）
 ============================================================ */
 async function oneSpin(){
   ensureBalls();
   consume(); updS();
 
-  if(S.inRush){
-    const r=Math.random();
-    if(resolveRushSpin(r).hit){
-      await doRushHit();
-      return {stopped:true};
-    }
-    S.stRemaining--;
-    if(S.stRemaining<=0){
-      await endRush();
-      return {stopped:true};
-    }
-    updS();
-    return {ok:true};
-  }
-
   const r=Math.random();
-  const zone=getNormalZone(_toriOn,_akaOn);
+  const zone=getNormalZone(_promoMode);
   const outcome=resolveNormalSpin(r,zone);
 
-  if(outcome.type==='tori' || outcome.type==='aka'){
+  if(outcome.type==='sen' || outcome.type==='chou'){
     await doPromoEvent(outcome.type, outcome.win);
-    return {stopped:true};
-  }
-  if(outcome.type==='yomi'){
-    flushInvest();
-    await showM(tmYomiAnnounce(),'mn');
-    await doNormalHit('yomi');
     return {stopped:true};
   }
 
@@ -767,7 +761,8 @@ async function doSpin1(){
   if(_busy) return;
   _busy=true; lockAll(true);
   await oneSpin();
-  _busy=false; lockAll(false);
+  _busy=false;
+  if(!S.inRush) lockAll(false);
 }
 
 async function doSpinAuto(){
@@ -777,7 +772,8 @@ async function doSpinAuto(){
     const r=await oneSpin();
     if(r.stopped) break;
   }
-  _busy=false; lockAll(false);
+  _busy=false;
+  if(!S.inRush) lockAll(false);
 }
 
 function doRetire(){
@@ -847,9 +843,11 @@ document.addEventListener('DOMContentLoaded', ()=>{
 `index.html`をブラウザで開き、以下を確認する：
 - STARTボタンを数回押すと回転数が増える
 - 「1万円分回す」でまとまった回転数が進む
-- ⚙演出設定で轟インパクト/赤保留のON/OFFを切り替えられる
-- 何度か回して轟インパクトまたは赤保留の予告が出たら、当落モーダル→（当選時）番長ボーナス→頂RUSH突入抽選→（成功時）頂RUSH突入、の流れが表示される
-- 頂RUSH中はヘッダーに「🔥頂RUSH中 ST残り◯回転／◯連チャン」が表示される
+- ⚙演出設定で先バレ／先バレ超激熱を切り替えられる（常にどちらか一方に✓が付く）
+- 何度か回して予告が出たら、「演出発生」→（当選時）「番長ボーナス成立！＋頂RUSH突入抽選中...」→「頂RUSH突入！！」or「頂RUSH突入ならず」の3画面で完結する
+- 頂RUSH中はヘッダーに「🔥頂RUSH中 ST残り◯回転／◯連チャン」が表示され、操作パネルのボタンが無効化された状態でST残り回転数が自動的にカウントダウンしていく（玉数・投資額は変化しない）
+- 頂RUSH中に当選すると自動進行が一時停止し「対決」演出が挟まる。閉じると自動進行が再開する
+- ST残り0で頂RUSH終了サマリーが表示され、閉じると操作パネルのボタンが再度有効になる
 - 「退店する」で精算画面が表示される
 
 このタスクではブラウザでの目視確認のみでよい（自動検証はTask 4で行う）。
@@ -858,7 +856,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
 
 ```bash
 git add script.js
-git commit -m "script.jsに番長99の状態管理・モーダル・通常時/頂RUSHのスピンフローを実装"
+git commit -m "script.jsに番長99の状態管理・モーダル・通常時スピン・頂RUSH自動進行を実装"
 ```
 
 ---
@@ -922,6 +920,17 @@ async function textOf(page, selector){
   return (t || '').trim();
 }
 
+async function waitForModal(page, maxMs){
+  const step = 100;
+  let waited = 0;
+  while (waited < maxMs){
+    if (await page.isVisible('#ov:not(.h)')) return true;
+    await page.waitForTimeout(step);
+    waited += step;
+  }
+  return false;
+}
+
 const browser = await chromium.launch();
 const page = await browser.newPage();
 await page.goto(url);
@@ -933,58 +942,53 @@ await page.waitForTimeout(50);
 check(!(await page.isVisible('#ov:not(.h)')), '通常時サイレントミスではモーダルが出ない');
 check((await textOf(page, '#current-spins')) === '1', 'サイレントミス後も回転数は加算される');
 
-// --- 2. 轟インパクト当選 → 頂RUSH突入 ---
-await mockRandom(page, [0.001, 0.1]); // r1: 轟インパクト当選側 / r2: 頂RUSH突入(<0.33)
+// --- 2〜5. 先バレ当選 → 頂RUSH突入 → 対決勝利 → 対決敗北 → ST消化で自動終了 ---
+// 消費順: [0]予告判定(先バレ当選) [1]頂RUSH突入抽選(<0.33) [2]1回目自動ティック(命中) [3]1回目対決(勝利<0.5)
+// [4]2回目自動ティック(命中) [5]2回目対決(敗北>=0.5)。以降は未指定分がすべてフォールバック値0.999999
+// (ハズレ)になり、ST144回を自動消化して頂RUSH終了に至る。ボタンクリックによる追加操作は不要。
+await mockRandom(page, [0.001, 0.1, 0.001, 0.4, 0.001, 0.9]);
+
 await page.click('#btn1');
 await page.waitForTimeout(50);
-check(/轟インパクト/.test(await textOf(page, '#mb .mt')), '轟インパクト予告モーダル表示');
+check(/先バレ/.test(await textOf(page, '#mb .mt')), '先バレ予告モーダル表示');
 await clickOk(page);
-check(/番長ボーナス成立/.test(await textOf(page, '#mb')), '轟インパクト当選で番長ボーナス成立');
-await clickOk(page);
-check(/番長ボーナス成立！/.test(await textOf(page, '#mb')), '番長ボーナス獲得モーダル');
-await clickOk(page);
-check(/頂RUSH突入抽選/.test(await textOf(page, '#mb')), '頂RUSH突入抽選モーダル');
+const banchoScreen = await textOf(page, '#mb');
+check(/番長ボーナス成立/.test(banchoScreen) && /頂RUSH突入抽選/.test(banchoScreen), '番長ボーナス成立＋頂RUSH突入抽選が1画面に統合されている');
 await clickOk(page);
 check(/頂RUSH突入！！/.test(await textOf(page, '#mb')), '頂RUSH突入成功モーダル');
 await clickOk(page);
 check(await page.isVisible('#rush-status'), 'ヘッダーに頂RUSH中ステータスが表示される');
 check((await textOf(page, '#st-remaining')) === '144', 'ST残りが144にリセットされている');
+check(await page.isDisabled('#btn1'), '頂RUSH中はSTARTボタンが無効化される');
 
-// --- 3. 頂RUSH中：対決勝利 ---
-await mockRandom(page, [0.001, 0.4]); // r1: RUSH中1/99.9当選 / r2: 対決勝利(<0.5)
-await page.click('#btn1');
-await page.waitForTimeout(50);
+const toushiDuringRush = await textOf(page, '#toushi-value');
+
+check(await waitForModal(page, 3000), '自動進行で1回目の対決モーダルが自然に表示される（玉を使わず経過する）');
 check(/対決/.test(await textOf(page, '#mb .mt')), '対決モーダル表示');
 await clickOk(page);
 check(/超番長2100ボーナス/.test(await textOf(page, '#mb')), '対決勝利で超番長2100ボーナス');
 await clickOk(page);
 check((await textOf(page, '#renchan-count')) === '1', '連チャン数が1に加算される');
+check((await textOf(page, '#toushi-value')) === toushiDuringRush, 'ST消化中は投資額が変化しない（玉を消費しない）');
 
-// --- 4. 頂RUSH中：対決敗北（継続） ---
-await mockRandom(page, [0.001, 0.9]); // r1: RUSH中当選 / r2: 対決敗北(>=0.5)
-await page.click('#btn1');
-await page.waitForTimeout(50);
+check(await waitForModal(page, 3000), '自動進行で2回目の対決モーダルが自然に表示される');
 await clickOk(page);
 check(/対決敗北/.test(await textOf(page, '#mb')), '対決敗北で番長ボーナス継続');
 await clickOk(page);
 check((await textOf(page, '#renchan-count')) === '2', '連チャン数が2に加算される');
 
-// --- 5. 頂RUSH終了（ST消化） ---
-await mockRandom(page, new Array(200).fill(0.9999));
-for (let i = 0; i < 145; i++){
-  await page.click('#btn1');
-  await page.waitForTimeout(15);
-  if (await page.isVisible('#ov:not(.h)')) break;
-}
+check(await waitForModal(page, 20000), 'ST144回を自動消化した後、頂RUSH終了モーダルが自然に表示される');
 check(/頂RUSH終了/.test(await textOf(page, '#mb')), '頂RUSH終了モーダル表示');
 await clickOk(page);
 check(!(await page.isVisible('#rush-status')), 'RUSH終了後はステータス行が非表示になる');
+check(!(await page.isDisabled('#btn1')), 'RUSH終了後はSTARTボタンが再度有効になる');
 
-// --- 6. 演出設定：轟インパクトをOFFに切り替えられる ---
+// --- 6. 演出設定：先バレ超激熱に切り替えられる ---
 await page.click('#btnsettings');
 await page.waitForTimeout(30);
-await page.click('#mb button:has-text("轟インパクト演出：ON")');
-check(/轟インパクト演出：OFF/.test(await textOf(page, '#mb')), '轟インパクトをOFFに切り替えられる');
+await page.click('#mb button:has-text("先バレ超激熱")');
+const settingsAfter = await textOf(page, '#mb');
+check(settingsAfter.includes('先バレ超激熱') && settingsAfter.includes('✓'), '先バレ超激熱に切り替えられる');
 await page.click('#mb button:has-text("閉じる")');
 
 // --- 7. 精算画面 ---
@@ -1014,7 +1018,7 @@ verify/node_modules/
 EOF
 cd C:\Users\ab_99\pachinko-simulator-bancho99
 git add verify/package.json verify/smoke.mjs .gitignore
-git commit -m "Playwrightスモークテストを追加（頂RUSH突入・対決・ST消化・演出設定・精算の主要分岐を検証）"
+git commit -m "Playwrightスモークテストを追加（頂RUSH突入・ST自動消化・対決・演出設定・精算の主要分岐を検証）"
 ```
 
 ---
@@ -1031,7 +1035,7 @@ Expected: `ALL SMOKE TESTS PASSED`
 
 - [ ] **Step 2: ブラウザで一通り遊んでみる（Chrome DevToolsのMCPツールが使える場合はそれで、なければ手動で）**
 
-`index.html`を開き、通常時→（轟インパクトor赤保留の予告発生を待つか演出設定で片方OFFにして早める）→番長ボーナス→頂RUSH突入→対決を何度か繰り返す→ST消化で頂RUSH終了、という一連の流れを実際に確認する。表示崩れや詰まりがないかを見る。
+`index.html`を開き、通常時→（先バレor先バレ超激熱の予告発生を待つ。演出設定で先バレ超激熱に切り替えると当選が早く出やすい）→番長ボーナス→頂RUSH突入→ST自動消化中に対決を何度か経験する→ST消化で頂RUSH終了、という一連の流れを実際に確認する。頂RUSH中は操作パネルのボタンが無効化されたまま自動で進行し、玉数・投資額が変化しないことも確認する。表示崩れや詰まりがないかを見る。
 
 - [ ] **Step 3: `git status`で未コミットファイルがないか確認し、最終コミットする**
 
