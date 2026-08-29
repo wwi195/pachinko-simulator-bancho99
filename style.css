@@ -352,6 +352,16 @@ body {
 .rush-st, .rush-renchan { font-size: 11px; color: #ffaaaa; }
 .rush-st strong, .rush-renchan strong { color: #ffd700; font-size: 14px; margin: 0 2px; }
 
+.rush-status2 {
+  justify-content: center;
+  gap: 24px;
+  background: linear-gradient(135deg, #2d0000, #1a0000);
+  border-bottom: 1px solid #4a0000;
+  padding: 4px 12px 6px;
+}
+.rush-gain, .rush-super { font-size: 11px; color: #ffaaaa; }
+.rush-gain strong, .rush-super strong { color: #ffd700; font-size: 14px; margin: 0 2px; }
+
 /* ============================================================
    BANCHO99 固有: 遊技履歴のRUSH関連ログ色分け
 ============================================================ */

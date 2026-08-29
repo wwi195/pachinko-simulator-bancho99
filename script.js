@@ -33,6 +33,7 @@ function newState(){
     stRemaining:0,
     renchan:0,
     rushGain:0,
+    rushSuperCount:0, // 今回の頂RUSH中に獲得した超番長2100ボーナスの回数
   };
 }
 
@@ -96,12 +97,17 @@ function updS(){
   document.getElementById('th-rushend').textContent=`${S.hits.rushEnd}回`;
 
   const rushStatusEl=document.getElementById('rush-status');
+  const rushStatus2El=document.getElementById('rush-status2');
   if(S.inRush){
     rushStatusEl.style.display='flex';
     document.getElementById('st-remaining').textContent=S.stRemaining;
     document.getElementById('renchan-count').textContent=S.renchan;
+    rushStatus2El.style.display='flex';
+    document.getElementById('rush-gain-value').textContent=S.rushGain.toLocaleString();
+    document.getElementById('rush-super-count').textContent=S.rushSuperCount;
   } else {
     rushStatusEl.style.display='none';
+    rushStatus2El.style.display='none';
   }
 
   const stBigEl=document.getElementById('st-remaining-big');
@@ -167,7 +173,7 @@ function tmBanchoRoll(disp){return `
 
 function tmRushIn(){return `
   <div class="mt" style="color:#ffd700">🌟 頂RUSH突入！！</div>
-  <div style="font-size:13px;color:#aaa;margin-bottom:14px;">電サポ144回転スタート（自動消化）</div>
+  <div style="font-size:13px;color:#aaa;margin-bottom:14px;">電サポ144回転！STARTボタンでST消化を開始</div>
   <button class="bok" onclick="closeM()">続ける →</button>`;}
 
 function tmRushMiss(){return `
@@ -281,13 +287,13 @@ async function doNormalHit(kind){
     S.stRemaining=C.ST_INIT;
     S.renchan=0;
     S.rushGain=0;
-    _rushPaused=false;
+    S.rushSuperCount=0;
+    _rushPaused=true; // STARTボタンを押すまでST消化は始めない
     updS();
     await showM(tmRushIn(),'mn');
     addH(`${spin0}回転目：${kindLabel(kind)}→番長ボーナス→頂RUSH突入！`,'rush');
     document.getElementById('btn1').disabled=false; // 頂RUSH中はSTART/STOPボタンとして操作可能にする
     updS();
-    scheduleRushTick();
   } else {
     S.hits.rushMiss++;
     updS();
@@ -328,6 +334,7 @@ async function doRushHit(){
   S.rushGain+=p.disp;
   if(won){
     S.hits.battleWin++;
+    S.rushSuperCount++;
     updS();
     await showM(tmBattleWin(S.renchan, p.disp),'m7');
     addH(`頂RUSH ${S.renchan}連目：対決勝利→超番長2100ボーナス（+${p.disp}発）`,'rush');
@@ -349,7 +356,7 @@ async function endRush(){
   updS();
   await showM(tmRushEnd(S.renchan,S.rushGain),'me');
   addH(`頂RUSH終了（${S.renchan}連チャン、計${S.rushGain.toLocaleString()}発）`,'hit');
-  S.cur=0; S.renchan=0; S.rushGain=0;
+  S.cur=0; S.renchan=0; S.rushGain=0; S.rushSuperCount=0;
   updS();
   lockAll(false);
 }
