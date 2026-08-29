@@ -94,6 +94,7 @@ const toushiDuringRush = await textOf(page, '#toushi-value');
 
 check(await waitForModal(page, 3000), '自動進行で1回目の対決モーダルが自然に表示される（玉を使わず経過する）');
 check(/対決/.test(await textOf(page, '#mb .mt')), '対決モーダル表示');
+check(/ST1回転目で発生/.test(await textOf(page, '#mb')), '対決モーダルに発生回転数(ST1回転目)が表示される');
 await clickOk(page);
 check(/超番長2100ボーナス/.test(await textOf(page, '#mb')), '対決勝利で超番長2100ボーナス');
 await clickOk(page);

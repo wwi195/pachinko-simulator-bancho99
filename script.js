@@ -186,8 +186,9 @@ function tmRushMiss(){return `
   <div style="font-size:16px;color:#666;margin:12px 0">😢 頂RUSH突入ならず</div>
   <button class="bok" onclick="closeM()">続ける</button>`;}
 
-function tmBattle(){return `
+function tmBattle(stSpin){return `
   <div class="mt" style="color:#ef4444">⚔️ 対決！</div>
+  <div style="font-size:12px;color:#aaa;margin-bottom:14px;">ST${stSpin}回転目で発生</div>
   <button class="bok" onclick="closeM()">結果を見る →</button>`;}
 
 function tmBattleWin(renchan, disp){return `
@@ -255,7 +256,8 @@ async function runRushTick(){
   if(!S.inRush || _rushPaused) return;
 
   if(resolveRushSpin(Math.random()).hit){
-    await doRushHit();
+    const stSpin=C.ST_INIT-S.stRemaining+1; // このST(144回転)サイクル内で何回転目に対決が発生したか
+    await doRushHit(stSpin);
     if(S.inRush) scheduleRushTick();
     return;
   }
@@ -326,9 +328,9 @@ async function doPromoEvent(kind, win){
 /* ============================================================
    RUSH HIT SEQUENCE（対決）
 ============================================================ */
-async function doRushHit(){
+async function doRushHit(stSpin){
   flushInvest();
-  await showM(tmBattle(),'mba');
+  await showM(tmBattle(stSpin),'mba');
   const won = resolveBattle(Math.random());
   S.renchan++;
   S.stRemaining=C.ST_INIT;
@@ -342,12 +344,12 @@ async function doRushHit(){
     S.rushSuperCount++;
     updS();
     await showM(tmBattleWin(S.renchan, p.disp),'m7');
-    addH(`頂RUSH ${S.renchan}連目：対決勝利→超番長2100ボーナス（+${p.disp}発）`,'rush');
+    addH(`頂RUSH ${S.renchan}連目（ST${stSpin}回転目）：対決勝利→超番長2100ボーナス（+${p.disp}発）`,'rush');
   } else {
     S.hits.battleLose++;
     updS();
     await showM(tmBattleLose(S.renchan, p.disp),'mvi');
-    addH(`頂RUSH ${S.renchan}連目：対決敗北→番長ボーナス（+${p.disp}発）`,'hit');
+    addH(`頂RUSH ${S.renchan}連目（ST${stSpin}回転目）：対決敗北→番長ボーナス（+${p.disp}発）`,'hit');
   }
   updS();
 }
