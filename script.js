@@ -112,11 +112,14 @@ function updS(){
   }
 
   const stBigEl=document.getElementById('st-remaining-big');
+  const stContEl=document.getElementById('st-cont-rate');
   if(S.inRush){
     stBigEl.style.display='flex';
     document.getElementById('st-remaining-big-value').textContent=S.stRemaining;
+    stContEl.style.display='block';
   } else {
     stBigEl.style.display='none';
+    stContEl.style.display='none';
   }
 
   const btn1El=document.getElementById('btn1');

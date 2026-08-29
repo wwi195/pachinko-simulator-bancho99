@@ -388,3 +388,8 @@ body {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.06); }
 }
+.st-cont-rate {
+  font-size: 10px;
+  color: #999;
+  margin-top: -6px;
+}

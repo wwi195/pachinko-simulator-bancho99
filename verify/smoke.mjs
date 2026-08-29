@@ -70,6 +70,7 @@ await clickOk(page);
 check(await page.isVisible('#rush-status'), 'ヘッダーに頂RUSH中ステータスが表示される');
 check(await page.isVisible('#rush-status2'), '獲得出玉・超番長ボーナス回数の行が表示される');
 check(await page.isVisible('#st-remaining-big'), 'STARTボタン上にST残りの大表示が出る');
+check(await page.isVisible('#st-cont-rate'), 'ST継続率の表示が出る');
 check(!(await page.isDisabled('#btn1')), '頂RUSH中もSTARTボタンは無効化されない（START/STOPボタンとして機能する）');
 check(await page.isDisabled('#btnauto'), '頂RUSH中は「1万円分回す」ボタンが無効化される');
 check((await textOf(page, '#btn1')) === 'START', '頂RUSH突入直後はST消化が自動開始せず、STARTボタンが必要');
@@ -77,6 +78,7 @@ check((await textOf(page, '#st-remaining')) === '144', 'ST残りが144にリセ�
 check((await textOf(page, '#st-remaining-big-value')) === '144', 'ST残り大表示も144を示す');
 check((await textOf(page, '#rush-gain-value')) === '0', '突入直後は獲得出玉が0発');
 check((await textOf(page, '#rush-super-count')) === '0', '突入直後は超番長ボーナス回数が0回');
+check((await textOf(page, '#rush-in-rate')) === '1/1', '頂RUSH突入表示が1/1になる（1回のボーナス成立中1回突入）');
 
 // STARTを押すまでは何もしなくてもST残りが進まないことを確認
 await page.waitForTimeout(300);
@@ -113,6 +115,7 @@ await clickOk(page);
 check(!(await page.isVisible('#rush-status')), 'RUSH終了後はステータス行が非表示になる');
 check(!(await page.isVisible('#rush-status2')), 'RUSH終了後は獲得出玉・超番長ボーナス回数の行も非表示になる');
 check(!(await page.isVisible('#st-remaining-big')), 'RUSH終了後はST残り大表示も非表示になる');
+check(!(await page.isVisible('#st-cont-rate')), 'RUSH終了後はST継続率の表示も非表示になる');
 check(!(await page.isDisabled('#btn1')), 'RUSH終了後もSTARTボタンは有効なまま');
 check((await textOf(page, '#btn1')) === 'START', 'RUSH終了後はボタン表示がSTARTに戻る');
 
