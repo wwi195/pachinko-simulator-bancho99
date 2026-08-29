@@ -289,11 +289,9 @@ function _computeMergedRange(winRate, confidence){
    実機スペック: 大都技研「Pぱちんこ押忍！番長 漢の頂 99ver.」
 ============================================================ */
 const C={
-  P_TOTAL: 1/99.9,      // 大当り確率（通常時・頂RUSH中共通）
-  P_TW: 1/199.8,        // 轟インパクトの当選シェア（P_TOTALの半分）
-  CONF_T: 0.985,        // 轟インパクトの信頼度
-  P_RW: 1/199.8,        // 赤保留の当選シェア（P_TOTALの半分）
-  CONF_R: 0.647,        // 赤保留の信頼度
+  P_TOTAL: 1/99.9,      // 大当り確率（通常時・頂RUSH中共通、モードに関わらず固定）
+  CONF_SEN: 0.66,       // 先バレの信頼度
+  CONF_CHOU: 0.999,     // 先バレ超激熱の信頼度
   P_RUSH_ENTRY: 0.33,   // 番長ボーナス成立後、頂RUSHへ突入する確率
   ST_INIT: 144,         // 頂RUSH中の電サポ(ST)回数
   P_BATTLE_WIN: 0.5,    // 頂RUSH中「対決」の勝率
@@ -305,50 +303,22 @@ const C={
 };
 
 /* ============================================================
-   通常時：予告ゾーン判定（演出ON/OFF設定を反映）
+   通常時：予告ゾーン判定
+   先バレ／先バレ超激熱は排他選択（常にどちらか一方のみ有効）。
+   どちらのモードでも大当り確率は1/99.9に固定し、信頼度だけが変わる。
 ============================================================ */
-function getNormalZone(toriOn, akaOn){
-  if(toriOn && akaOn) return {mode:'both'};
-  if(toriOn && !akaOn){
-    const b=_computeMergedRange(C.P_TOTAL, C.CONF_T);
-    return {mode:'toriOnly', winBoundary:b.winBoundary, totalBoundary:b.totalBoundary};
-  }
-  if(!toriOn && akaOn){
-    const b=_computeMergedRange(C.P_TOTAL, C.CONF_R);
-    return {mode:'akaOnly', winBoundary:b.winBoundary, totalBoundary:b.totalBoundary};
-  }
-  return {mode:'yomi'};
+function getNormalZone(mode){
+  const confidence = mode==='chou' ? C.CONF_CHOU : C.CONF_SEN;
+  const b=_computeMergedRange(C.P_TOTAL, confidence);
+  return {mode, winBoundary:b.winBoundary, totalBoundary:b.totalBoundary};
 }
 
 /* ============================================================
    通常時：1回転の抽選結果を返す純粋関数
 ============================================================ */
 function resolveNormalSpin(r, zone){
-  if(zone.mode==='both'){
-    const bT=_computeMergedRange(C.P_TW, C.CONF_T);
-    const bR=_computeMergedRange(C.P_RW, C.CONF_R);
-    const T1=bT.winBoundary;
-    const T2=bT.totalBoundary;
-    const T3=T2+bR.winBoundary;
-    const T4=T2+bR.totalBoundary;
-    if(r<T1) return {type:'tori', win:true};
-    if(r<T2) return {type:'tori', win:false};
-    if(r<T3) return {type:'aka', win:true};
-    if(r<T4) return {type:'aka', win:false};
-    return {type:'none'};
-  }
-  if(zone.mode==='toriOnly'){
-    if(r<zone.winBoundary) return {type:'tori', win:true};
-    if(r<zone.totalBoundary) return {type:'tori', win:false};
-    return {type:'none'};
-  }
-  if(zone.mode==='akaOnly'){
-    if(r<zone.winBoundary) return {type:'aka', win:true};
-    if(r<zone.totalBoundary) return {type:'aka', win:false};
-    return {type:'none'};
-  }
-  // yomi（両方OFF）：サイレント判定。当たり以外は何も表示しない
-  if(r<C.P_TOTAL) return {type:'yomi', win:true};
+  if(r<zone.winBoundary) return {type:zone.mode, win:true};
+  if(r<zone.totalBoundary) return {type:zone.mode, win:false};
   return {type:'none'};
 }
 
@@ -364,7 +334,8 @@ function resolveBattle(r){ return r < C.P_BATTLE_WIN; }
 ============================================================ */
 function payoutFor(kind){
   if(kind==='super') return {rounds:C.SUPER_ROUNDS, disp:C.SUPER_DISP, actual:C.SUPER_ACTUAL};
-  return {rounds:C.BANCHO_ROUNDS, disp:C.BANCHO_DISP, actual:C.BANCHO_ACTUAL};
+  if(kind==='bancho') return {rounds:C.BANCHO_ROUNDS, disp:C.BANCHO_DISP, actual:C.BANCHO_ACTUAL};
+  throw new Error(`payoutFor: unknown kind "${kind}"`);
 }
 
 if (typeof module !== 'undefined' && module.exports) {
