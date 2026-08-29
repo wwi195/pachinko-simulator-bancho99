@@ -1,90 +1,45 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { computeMergedRange } = require('../calc.js');
 const { C, getNormalZone, resolveNormalSpin, didEnterRush, resolveRushSpin, resolveBattle, payoutFor } = require('../logic.js');
 
-test('getNormalZone: 両方ONならbothモード', () => {
-  assert.deepEqual(getNormalZone(true, true), { mode: 'both' });
-});
-
-test('getNormalZone: 轟インパクトのみONなら信頼度98.5%を保ったまま合算する', () => {
-  const zone = getNormalZone(true, false);
-  assert.equal(zone.mode, 'toriOnly');
+test('getNormalZone: senモードは信頼度66%を保ったまま大当り確率1/99.9を合算する', () => {
+  const zone = getNormalZone('sen');
+  assert.equal(zone.mode, 'sen');
   assert.equal(zone.winBoundary, C.P_TOTAL);
   const confidence = zone.winBoundary / zone.totalBoundary;
-  assert.equal(Math.abs(confidence - C.CONF_T) < 1e-9, true);
+  assert.equal(Math.abs(confidence - C.CONF_SEN) < 1e-9, true);
 });
 
-test('getNormalZone: 赤保留のみONなら信頼度64.7%を保ったまま合算する', () => {
-  const zone = getNormalZone(false, true);
-  assert.equal(zone.mode, 'akaOnly');
+test('getNormalZone: chouモードは信頼度99.9%を保ったまま大当り確率1/99.9を合算する', () => {
+  const zone = getNormalZone('chou');
+  assert.equal(zone.mode, 'chou');
+  assert.equal(zone.winBoundary, C.P_TOTAL);
   const confidence = zone.winBoundary / zone.totalBoundary;
-  assert.equal(Math.abs(confidence - C.CONF_R) < 1e-9, true);
+  assert.equal(Math.abs(confidence - C.CONF_CHOU) < 1e-9, true);
 });
 
-test('getNormalZone: 両方OFFならyomiモード', () => {
-  assert.deepEqual(getNormalZone(false, false), { mode: 'yomi' });
+test('resolveNormalSpin: 当選境界内はwin:trueでmodeがtypeに反映される', () => {
+  const zone = getNormalZone('sen');
+  assert.deepEqual(resolveNormalSpin(zone.winBoundary / 2, zone), { type: 'sen', win: true });
 });
 
-test('resolveNormalSpin: bothモードで轟インパクトの当選シェア内はtori/win', () => {
-  const zone = getNormalZone(true, true);
-  const r = C.P_TW / 2;
-  assert.deepEqual(resolveNormalSpin(r, zone), { type: 'tori', win: true });
+test('resolveNormalSpin: 当選境界〜全体境界の間はwin:false', () => {
+  const zone = getNormalZone('sen');
+  const r = (zone.winBoundary + zone.totalBoundary) / 2;
+  assert.deepEqual(resolveNormalSpin(r, zone), { type: 'sen', win: false });
 });
 
-test('resolveNormalSpin: bothモードで轟インパクトの当選シェアを超えるとtori/lose', () => {
-  const zone = getNormalZone(true, true);
-  const bT = computeMergedRange(C.P_TW, C.CONF_T);
-  const r = (bT.winBoundary + bT.totalBoundary) / 2;
-  assert.deepEqual(resolveNormalSpin(r, zone), { type: 'tori', win: false });
-});
-
-test('resolveNormalSpin: bothモードで赤保留の当選シェア内はaka/win', () => {
-  const zone = getNormalZone(true, true);
-  const bT = computeMergedRange(C.P_TW, C.CONF_T);
-  const r = bT.totalBoundary + C.P_RW / 2;
-  assert.deepEqual(resolveNormalSpin(r, zone), { type: 'aka', win: true });
-});
-
-test('resolveNormalSpin: bothモードで全境界を超えたらnone', () => {
-  const zone = getNormalZone(true, true);
+test('resolveNormalSpin: 全体境界を超えたらnone', () => {
+  const zone = getNormalZone('sen');
   assert.deepEqual(resolveNormalSpin(0.9999, zone), { type: 'none' });
 });
 
-test('resolveNormalSpin: bothモードで赤保留の当選シェアを超えるとaka/lose', () => {
-  const zone = getNormalZone(true, true);
-  const bT = computeMergedRange(C.P_TW, C.CONF_T);
-  const bR = computeMergedRange(C.P_RW, C.CONF_R);
-  const T3 = bT.totalBoundary + bR.winBoundary;
-  const T4 = bT.totalBoundary + bR.totalBoundary;
-  const r = (T3 + T4) / 2;
-  assert.deepEqual(resolveNormalSpin(r, zone), { type: 'aka', win: false });
-});
-
-test('resolveNormalSpin: yomiモードは1/99.9の範囲内でwin、それ以外はnone', () => {
-  const zone = getNormalZone(false, false);
-  assert.deepEqual(resolveNormalSpin(C.P_TOTAL / 2, zone), { type: 'yomi', win: true });
-  assert.deepEqual(resolveNormalSpin(0.5, zone), { type: 'none' });
-});
-
-test('resolveNormalSpin: toriOnlyモードでwin/lose/noneを判定する', () => {
-  const zone = getNormalZone(true, false);
-  assert.deepEqual(resolveNormalSpin(zone.winBoundary / 2, zone), { type: 'tori', win: true });
-  assert.deepEqual(
-    resolveNormalSpin((zone.winBoundary + zone.totalBoundary) / 2, zone),
-    { type: 'tori', win: false }
-  );
-  assert.deepEqual(resolveNormalSpin(0.9999, zone), { type: 'none' });
-});
-
-test('resolveNormalSpin: akaOnlyモードでwin/lose/noneを判定する', () => {
-  const zone = getNormalZone(false, true);
-  assert.deepEqual(resolveNormalSpin(zone.winBoundary / 2, zone), { type: 'aka', win: true });
-  assert.deepEqual(
-    resolveNormalSpin((zone.winBoundary + zone.totalBoundary) / 2, zone),
-    { type: 'aka', win: false }
-  );
+test('resolveNormalSpin: chouモードでも同様に境界判定する', () => {
+  const zone = getNormalZone('chou');
+  assert.deepEqual(resolveNormalSpin(zone.winBoundary / 2, zone), { type: 'chou', win: true });
+  const rLose = (zone.winBoundary + zone.totalBoundary) / 2;
+  assert.deepEqual(resolveNormalSpin(rLose, zone), { type: 'chou', win: false });
   assert.deepEqual(resolveNormalSpin(0.9999, zone), { type: 'none' });
 });
 
