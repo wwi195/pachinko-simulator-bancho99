@@ -352,20 +352,29 @@ body {
 .rush-st, .rush-renchan { font-size: 11px; color: #ffaaaa; }
 .rush-st strong, .rush-renchan strong { color: #ffd700; font-size: 14px; margin: 0 2px; }
 
-.rush-status2 {
-  justify-content: center;
-  gap: 24px;
-  background: linear-gradient(135deg, #2d0000, #1a0000);
-  border-bottom: 1px solid #4a0000;
-  padding: 4px 12px 6px;
-}
-.rush-gain, .rush-super { font-size: 11px; color: #ffaaaa; }
-.rush-gain strong, .rush-super strong { color: #ffd700; font-size: 14px; margin: 0 2px; }
-
 /* ============================================================
    BANCHO99 固有: 遊技履歴のRUSH関連ログ色分け
 ============================================================ */
 .hi.rush{color:#ff5555;}
+
+/* ============================================================
+   BANCHO99 固有: 操作パネル上部の頂RUSH中スタッツ大表示（連チャン・獲得出玉・超番長回数）
+============================================================ */
+.rush-big-stats {
+  display: flex;
+  gap: 18px;
+  justify-content: center;
+}
+.rush-big-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.rush-big-stat-label { font-size: 10px; font-weight: bold; color: #ff8888; }
+.rush-big-stat-row { display: flex; align-items: baseline; gap: 3px; }
+.rush-big-stat-value {
+  font-size: 22px;
+  font-weight: bold;
+  color: #ffd700;
+  text-shadow: 0 0 8px rgba(255,85,85,.6);
+}
+.rush-big-stat-unit { font-size: 10px; font-weight: bold; color: #ff8888; }
 
 /* ============================================================
    BANCHO99 固有: STARTボタン上のST残り大表示（頂RUSH中のみ）

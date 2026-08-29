@@ -68,7 +68,8 @@ check(/頂RUSH突入！！/.test(await textOf(page, '#mb')), '頂RUSH突入成�
 await clickOk(page);
 
 check(await page.isVisible('#rush-status'), 'ヘッダーに頂RUSH中ステータスが表示される');
-check(await page.isVisible('#rush-status2'), '獲得出玉・超番長ボーナス回数の行が表示される');
+check(await page.isVisible('#rush-big-stats'), '連チャン・獲得出玉・超番長ボーナス回数の大表示が出る');
+check((await textOf(page, '#renchan-count-big')) === '0', '突入直後は連チャン大表示が0');
 check(await page.isVisible('#st-remaining-big'), 'STARTボタン上にST残りの大表示が出る');
 check(await page.isVisible('#st-cont-rate'), 'ST継続率の表示が出る');
 check(!(await page.isDisabled('#btn1')), '頂RUSH中もSTARTボタンは無効化されない（START/STOPボタンとして機能する）');
@@ -97,6 +98,7 @@ await clickOk(page);
 check(/超番長2100ボーナス/.test(await textOf(page, '#mb')), '対決勝利で超番長2100ボーナス');
 await clickOk(page);
 check((await textOf(page, '#renchan-count')) === '1', '連チャン数が1に加算される');
+check((await textOf(page, '#renchan-count-big')) === '1', '連チャン大表示も1に加算される');
 check((await textOf(page, '#rush-gain-value')) === '2,100', '対決勝利で獲得出玉に2,100発加算される');
 check((await textOf(page, '#rush-super-count')) === '1', '対決勝利で超番長ボーナス回数が1回に加算される');
 check((await textOf(page, '#toushi-value')) === toushiDuringRush, 'ST消化中は投資額が変化しない（玉を消費しない）');
@@ -113,7 +115,7 @@ check(await waitForModal(page, 20000), 'ST144回を自動消化した後、頂RU
 check(/頂RUSH終了/.test(await textOf(page, '#mb')), '頂RUSH終了モーダル表示');
 await clickOk(page);
 check(!(await page.isVisible('#rush-status')), 'RUSH終了後はステータス行が非表示になる');
-check(!(await page.isVisible('#rush-status2')), 'RUSH終了後は獲得出玉・超番長ボーナス回数の行も非表示になる');
+check(!(await page.isVisible('#rush-big-stats')), 'RUSH終了後は連チャン・獲得出玉・超番長ボーナス回数の大表示も非表示になる');
 check(!(await page.isVisible('#st-remaining-big')), 'RUSH終了後はST残り大表示も非表示になる');
 check(!(await page.isVisible('#st-cont-rate')), 'RUSH終了後はST継続率の表示も非表示になる');
 check(!(await page.isDisabled('#btn1')), 'RUSH終了後もSTARTボタンは有効なまま');

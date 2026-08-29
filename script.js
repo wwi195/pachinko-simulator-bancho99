@@ -98,17 +98,18 @@ function updS(){
   document.getElementById('th-rushend').textContent=`${S.hits.rushEnd}回`;
 
   const rushStatusEl=document.getElementById('rush-status');
-  const rushStatus2El=document.getElementById('rush-status2');
+  const rushBigStatsEl=document.getElementById('rush-big-stats');
   if(S.inRush){
     rushStatusEl.style.display='flex';
     document.getElementById('st-remaining').textContent=S.stRemaining;
     document.getElementById('renchan-count').textContent=S.renchan;
-    rushStatus2El.style.display='flex';
+    rushBigStatsEl.style.display='flex';
+    document.getElementById('renchan-count-big').textContent=S.renchan;
     document.getElementById('rush-gain-value').textContent=S.rushGain.toLocaleString();
     document.getElementById('rush-super-count').textContent=S.rushSuperCount;
   } else {
     rushStatusEl.style.display='none';
-    rushStatus2El.style.display='none';
+    rushBigStatsEl.style.display='none';
   }
 
   const stBigEl=document.getElementById('st-remaining-big');

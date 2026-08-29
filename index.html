@@ -31,12 +31,6 @@
         <span class="rush-renchan"><strong id="renchan-count">0</strong>連チャン</span>
       </div>
 
-      <!-- 頂RUSH中のみ表示: 獲得出玉・超番長ボーナス回数 -->
-      <div class="hrow rush-status2" id="rush-status2" style="display:none;">
-        <span class="rush-gain">獲得出玉<strong id="rush-gain-value">0</strong>発</span>
-        <span class="rush-super">超番長<strong id="rush-super-count">0</strong>回</span>
-      </div>
-
       <!-- 行2: 収支 / 頂RUSH突入 / 大当たり総回数 -->
       <div class="hrow hrow2">
         <div class="money-block main">
@@ -82,6 +76,20 @@
 
     <!-- 操作パネル（固定表示） -->
     <div id="ctrl" style="display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;">
+      <div id="rush-big-stats" class="rush-big-stats" style="display:none;">
+        <div class="rush-big-stat">
+          <span class="rush-big-stat-label">連チャン</span>
+          <span class="rush-big-stat-row"><span class="rush-big-stat-value" id="renchan-count-big">0</span><span class="rush-big-stat-unit">連</span></span>
+        </div>
+        <div class="rush-big-stat">
+          <span class="rush-big-stat-label">獲得出玉</span>
+          <span class="rush-big-stat-row"><span class="rush-big-stat-value" id="rush-gain-value">0</span><span class="rush-big-stat-unit">発</span></span>
+        </div>
+        <div class="rush-big-stat">
+          <span class="rush-big-stat-label">超番長</span>
+          <span class="rush-big-stat-row"><span class="rush-big-stat-value" id="rush-super-count">0</span><span class="rush-big-stat-unit">回</span></span>
+        </div>
+      </div>
       <div id="st-remaining-big" class="st-big" style="display:none;">
         <span class="st-big-label">ST残り</span>
         <span class="st-big-value" id="st-remaining-big-value">144</span>
