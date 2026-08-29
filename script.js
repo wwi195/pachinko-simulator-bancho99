@@ -87,6 +87,7 @@ function updS(){
   const prob=n=>(S.ttl>0&&n>0)?` 1/${Math.round(S.ttl/n)}`:'';
   const banchoTotal=S.hits.rushIn+S.hits.rushMiss;
   document.getElementById('th-total').textContent=`${banchoTotal}回${prob(banchoTotal)}`;
+  document.getElementById('rush-in-rate').textContent=`${S.hits.rushIn}/${banchoTotal}`;
   document.getElementById('th-rushin').textContent=`${S.hits.rushIn}回`;
   document.getElementById('th-rushmiss').textContent=`${S.hits.rushMiss}回`;
   const battleTotal=S.hits.battleWin+S.hits.battleLose;
