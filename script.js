@@ -9,7 +9,7 @@ let _promoMode='sen'; // 演出設定：'sen'(先バレ) or 'chou'(先バレ超�
 let _rushPaused=false; // 頂RUSH中のST自動進行を一時停止しているか（STARTボタンで切り替え）
 
 const AUTO_SPIN_COUNT = C.SPK*10; // 「1万円分回す」＝170回転
-const RUSH_TICK_MS = 100; // 頂RUSH中(ST消化)の自動進行間隔
+const RUSH_TICK_MS = 67; // 頂RUSH中(ST消化)の自動進行間隔（元の100msの1.5倍速）
 
 function newState(){
   S={
