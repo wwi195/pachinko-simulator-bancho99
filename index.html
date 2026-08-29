@@ -76,6 +76,11 @@
 
     <!-- 操作パネル（固定表示） -->
     <div id="ctrl" style="display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;">
+      <div id="st-remaining-big" class="st-big" style="display:none;">
+        <span class="st-big-label">ST残り</span>
+        <span class="st-big-value" id="st-remaining-big-value">144</span>
+        <span class="st-big-unit">回転</span>
+      </div>
       <button class="btn-start" id="btn1" onclick="doSpin1()">START</button>
       <div class="auto-spin-wrap">
         <div class="auto-spin-btns">

@@ -359,6 +359,8 @@ git commit -m "logic.jsに大当り確率・頂RUSH突入・対決・払い出�
 
 ### Task 3: `script.js` — 状態管理・モーダル・スピンフロー
 
+> **2026-08-29 追記（実装完了後の追加変更）:** 全タスク完了・レビュー承認後、ユーザー指示で以下をさらに追加した（コードは直接編集、設計書に反映済み。以下のコードブロックはこの追加変更より前の版なので、最新は実際の`script.js`/`index.html`/`style.css`/`verify/smoke.mjs`を参照）：ST残り回転数をSTARTボタン上に大きく表示、STARTボタンを頂RUSH中は自動進行のSTART/STOPトグルボタンとして機能させる（`_rushPaused`状態・`toggleRushAuto()`を追加）。
+
 > **2026-08-29 改訂:** 以下の3点を反映した最終版。(1) 通常時予告は先バレ／先バレ超激熱の排他選択（Task 2改訂に合わせて`getNormalZone(_promoMode)`呼び出しに変更）。(2) 通常時演出モーダルを「演出発生→番長ボーナス+RUSH抽選→突入/はずれ」の3画面2クリックに簡略化。(3) 頂RUSH中(ST144)は玉を消費せず、`pachinko-simulator-ghoul-idle`の再帰的setTimeoutループを参考にした自動進行に変更（`oneSpin()`は通常時専用になり、頂RUSH中は`scheduleRushTick`/`runRushTick`が進行を担う）。詳細は設計書の2026-08-29追記を参照。
 
 **Files:**

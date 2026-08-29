@@ -356,3 +356,25 @@ body {
    BANCHO99 固有: 遊技履歴のRUSH関連ログ色分け
 ============================================================ */
 .hi.rush{color:#ff5555;}
+
+/* ============================================================
+   BANCHO99 固有: STARTボタン上のST残り大表示（頂RUSH中のみ）
+============================================================ */
+.st-big {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  justify-content: center;
+  animation: stBigPulse 1s ease-in-out infinite;
+}
+.st-big-label, .st-big-unit { font-size: 13px; font-weight: bold; color: #ff8888; }
+.st-big-value {
+  font-size: 36px;
+  font-weight: bold;
+  color: #ffd700;
+  text-shadow: 0 0 12px rgba(255,85,85,.7);
+}
+@keyframes stBigPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}

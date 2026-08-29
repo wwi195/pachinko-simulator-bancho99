@@ -6,6 +6,7 @@
 let S={};
 let _busy=false, _detailOpen=false;
 let _promoMode='sen'; // 演出設定：'sen'(先バレ) or 'chou'(先バレ超激熱)。常にどちらか一方（ページ再読み込みでリセット、永続化しない）
+let _rushPaused=false; // 頂RUSH中のST自動進行を一時停止しているか（STARTボタンで切り替え）
 
 const AUTO_SPIN_COUNT = C.SPK*10; // 「1万円分回す」＝170回転
 const RUSH_TICK_MS = 100; // 頂RUSH中(ST消化)の自動進行間隔
@@ -103,7 +104,17 @@ function updS(){
     rushStatusEl.style.display='none';
   }
 
-  document.getElementById('btn1').classList.toggle('rush-btn', S.inRush);
+  const stBigEl=document.getElementById('st-remaining-big');
+  if(S.inRush){
+    stBigEl.style.display='flex';
+    document.getElementById('st-remaining-big-value').textContent=S.stRemaining;
+  } else {
+    stBigEl.style.display='none';
+  }
+
+  const btn1El=document.getElementById('btn1');
+  btn1El.classList.toggle('rush-btn', S.inRush);
+  btn1El.textContent = S.inRush ? (_rushPaused ? 'START' : 'STOP') : 'START';
 }
 
 function toggleDetail(){
@@ -217,11 +228,20 @@ function stopRushAuto(){
 
 function scheduleRushTick(){
   stopRushAuto();
+  if(_rushPaused) return;
   _rushTimer=setTimeout(runRushTick, RUSH_TICK_MS);
 }
 
-async function runRushTick(){
+// STARTボタン（頂RUSH中は赤いSTART/STOPボタンとして機能する）から呼ばれる
+function toggleRushAuto(){
   if(!S.inRush) return;
+  _rushPaused=!_rushPaused;
+  updS();
+  if(_rushPaused){ stopRushAuto(); } else { scheduleRushTick(); }
+}
+
+async function runRushTick(){
+  if(!S.inRush || _rushPaused) return;
 
   if(resolveRushSpin(Math.random()).hit){
     await doRushHit();
@@ -261,9 +281,11 @@ async function doNormalHit(kind){
     S.stRemaining=C.ST_INIT;
     S.renchan=0;
     S.rushGain=0;
+    _rushPaused=false;
     updS();
     await showM(tmRushIn(),'mn');
     addH(`${spin0}回転目：${kindLabel(kind)}→番長ボーナス→頂RUSH突入！`,'rush');
+    document.getElementById('btn1').disabled=false; // 頂RUSH中はSTART/STOPボタンとして操作可能にする
     updS();
     scheduleRushTick();
   } else {
@@ -322,6 +344,7 @@ async function endRush(){
   flushInvest();
   S.hits.rushEnd++;
   S.inRush=false;
+  _rushPaused=false;
   stopRushAuto();
   updS();
   await showM(tmRushEnd(S.renchan,S.rushGain),'me');
@@ -358,6 +381,7 @@ function lockAll(v){
 }
 
 async function doSpin1(){
+  if(S.inRush){ toggleRushAuto(); return; }
   if(_busy) return;
   _busy=true; lockAll(true);
   await oneSpin();

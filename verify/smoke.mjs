@@ -65,9 +65,24 @@ check(/番長ボーナス成立/.test(banchoScreen) && /頂RUSH突入抽選/.tes
 await clickOk(page);
 check(/頂RUSH突入！！/.test(await textOf(page, '#mb')), '頂RUSH突入成功モーダル');
 await clickOk(page);
+// 最初の自動ティック(100ms後)が発火する前に、間を置かず即座に一時停止する
+await page.click('#btn1');
+
 check(await page.isVisible('#rush-status'), 'ヘッダーに頂RUSH中ステータスが表示される');
 check((await textOf(page, '#st-remaining')) === '144', 'ST残りが144にリセットされている');
-check(await page.isDisabled('#btn1'), '頂RUSH中はSTARTボタンが無効化される');
+check(await page.isVisible('#st-remaining-big'), 'STARTボタン上にST残りの大表示が出る');
+check((await textOf(page, '#st-remaining-big-value')) === '144', 'ST残り大表示も144を示す');
+check(!(await page.isDisabled('#btn1')), '頂RUSH中もSTARTボタンは無効化されない（START/STOPボタンとして機能する）');
+
+// --- 頂RUSH中：STARTボタンでST自動進行を一時停止・再開できる ---
+check((await textOf(page, '#btn1')) === 'START', '一時停止するとボタンがSTART表示になる');
+const stWhilePaused = await textOf(page, '#st-remaining');
+await page.waitForTimeout(500);
+check((await textOf(page, '#st-remaining')) === stWhilePaused, '一時停止中はST残りが進行しない');
+check(!(await page.isVisible('#ov:not(.h)')), '一時停止中は対決モーダルも発生しない');
+await page.click('#btn1'); // 再開
+await page.waitForTimeout(30);
+check((await textOf(page, '#btn1')) === 'STOP', '再開するとボタンがSTOP表示に戻る');
 
 const toushiDuringRush = await textOf(page, '#toushi-value');
 
@@ -89,7 +104,9 @@ check(await waitForModal(page, 20000), 'ST144回を自動消化した後、頂RU
 check(/頂RUSH終了/.test(await textOf(page, '#mb')), '頂RUSH終了モーダル表示');
 await clickOk(page);
 check(!(await page.isVisible('#rush-status')), 'RUSH終了後はステータス行が非表示になる');
-check(!(await page.isDisabled('#btn1')), 'RUSH終了後はSTARTボタンが再度有効になる');
+check(!(await page.isVisible('#st-remaining-big')), 'RUSH終了後はST残り大表示も非表示になる');
+check(!(await page.isDisabled('#btn1')), 'RUSH終了後もSTARTボタンは有効なまま');
+check((await textOf(page, '#btn1')) === 'START', 'RUSH終了後はボタン表示がSTARTに戻る');
 
 // --- 6. 演出設定：先バレ超激熱に切り替えられる ---
 await page.click('#btnsettings');
