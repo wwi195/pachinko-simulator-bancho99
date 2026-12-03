@@ -49,7 +49,7 @@ function ensureBalls(){
     S.pendingInvest+=1000;
   }
 }
-function consume(){S.balls-=S.bps; S.cur++; S.ttl++;}
+function consume(){S.balls-=S.bps; S.cur++; S.ttl++; Complete.update();}
 function award(n){S.balls+=n; S.recovB+=n;}
 
 /* ============================================================
@@ -128,6 +128,7 @@ function updS(){
   btn1El.textContent = S.inRush ? (_rushPaused ? 'START' : 'STOP') : 'START';
 
   document.getElementById('btnskip').style.display = (S.inRush && _rushPaused) ? 'block' : 'none';
+  Complete.update();
 }
 
 function toggleDetail(){
@@ -492,5 +493,6 @@ function showSettle(){
 ============================================================ */
 document.addEventListener('DOMContentLoaded', ()=>{
   newState();
+  Complete.setup({ getDiff: () => S.balls - S.investB, onRestart: () => location.reload() }); // コンプリート機能
   updS();
 });
